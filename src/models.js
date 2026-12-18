@@ -2,6 +2,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeLabel } from './world.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { buildGun } from './gearModels.js';
+
+// GLB guns + survivor character, set once at startup (null = use the procedural fallbacks)
+let GEAR = null;
+export function setGear(g) {
+  GEAR = g;
+}
 
 function part(w, h, d, x, y, z, color) {
   const g = new THREE.BoxGeometry(w, h, d);
@@ -152,6 +160,7 @@ const GUN_SPECS = {
 };
 
 export function makeGun(key, upgraded = false) {
+  if (GEAR && GEAR.guns[key]) return buildGun(GEAR.guns[key], upgraded);
   const s = GUN_SPECS[key] || GUN_SPECS.pistol;
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({ color: s.body, emissive: upgraded ? 0x5a1a8a : 0x000000 });
@@ -202,12 +211,37 @@ export class AvatarView {
     this.root = new THREE.Group();
     const col = PLAYER_COLORS[slot % PLAYER_COLORS.length];
     const mat = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.15 });
-    this.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.75, 4, 8), mat);
-    this.root.add(this.body);
     this.head = new THREE.Group();
+    this.model = GEAR ? GEAR.survivor : null;
+    if (this.model) {
+      // animated survivor, uniform tinted in the player's colour; the model faces +z so turn it to -z
+      this.body = cloneSkinned(this.model.root);
+      this.body.scale.setScalar(this.model.scale);
+      this.body.position.y = this.model.yOffset * this.model.scale;
+      this.body.rotation.y = Math.PI;
+      this.body.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = o.material.clone();
+        if (/swat$/i.test(o.material.name)) o.material.color.setHex(col).multiplyScalar(0.8);
+      });
+      this.root.add(this.body);
+      this.mixer = new THREE.AnimationMixer(this.body);
+      this.actions = {};
+      for (const [k, clip] of Object.entries(this.model.clips)) if (clip) this.actions[k] = this.mixer.clipAction(clip);
+      if (this.actions.death) {
+        this.actions.death.setLoop(THREE.LoopOnce, 1);
+        this.actions.death.clampWhenFinished = true;
+      }
+      this.current = null;
+      this.play('idle', 0);
+    } else {
+      this.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.75, 4, 8), mat);
+      this.root.add(this.body);
+    }
     const skull = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.26), mat);
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.02), new THREE.MeshBasicMaterial({ color: 0x9ff3ff }));
     visor.position.set(0, 0.02, -0.135);
+    skull.visible = visor.visible = !this.model; // the survivor model has its own head
     const beam = new THREE.Mesh(
       new THREE.ConeGeometry(1.6, 9, 16, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
@@ -246,8 +280,34 @@ export class AvatarView {
     }
   }
 
+  play(name, fade = 0.25) {
+    const a = this.actions[name];
+    if (!a || a === this.current) return;
+    a.reset().play();
+    if (this.current) this.current.crossFadeTo(a, fade, false);
+    this.current = a;
+  }
+
+  animate(dt, vx, vz) {
+    if (this.state === 'down') this.play('death', 0.2);
+    else {
+      const speed = Math.hypot(vx, vz);
+      if (speed < 0.4) this.play('idle');
+      else {
+        // split velocity into forward / sideways relative to where the player faces (-z at yaw 0)
+        const f = vx * -Math.sin(this.yaw) + vz * -Math.cos(this.yaw);
+        const r = vx * Math.cos(this.yaw) - vz * Math.sin(this.yaw);
+        if (Math.abs(f) >= Math.abs(r)) this.play(f > 0 ? 'run' : 'back');
+        else this.play(r > 0 ? 'right' : 'left');
+        if (this.current) this.current.timeScale = Math.min(1.4, Math.max(0.6, speed / 4));
+      }
+    }
+    this.mixer.update(dt);
+  }
+
   update(dt) {
     const k = 1 - Math.exp(-dt * 14);
+    const ox = this.x, oz = this.z;
     this.x += (this.tx - this.x) * k;
     this.y += (this.ty - this.y) * k;
     this.z += (this.tz - this.z) * k;
@@ -261,8 +321,14 @@ export class AvatarView {
     if (this.gun) this.gun.visible = vis && this.state === 'ok';
     const down = this.state === 'down';
     const headY = down ? 0.35 : Math.max(0.6, this.y);
-    this.root.position.set(this.x, down ? 0.3 : Math.max(0.6, headY - 0.75), this.z);
-    this.root.rotation.set(down ? Math.PI / 2 : 0, this.yaw, 0, 'YXZ');
+    if (this.model) {
+      this.root.position.set(this.x, 0, this.z);
+      this.root.rotation.set(0, this.yaw, 0);
+      if (vis) this.animate(dt, (this.x - ox) / Math.max(dt, 1e-4), (this.z - oz) / Math.max(dt, 1e-4));
+    } else {
+      this.root.position.set(this.x, down ? 0.3 : Math.max(0.6, headY - 0.75), this.z);
+      this.root.rotation.set(down ? Math.PI / 2 : 0, this.yaw, 0, 'YXZ');
+    }
     this.head.position.set(this.x, headY, this.z);
     this.head.rotation.set(down ? 0 : this.pitch, this.yaw, 0, 'YXZ');
     this.tag.position.set(this.x, headY + 0.45, this.z);

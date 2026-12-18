@@ -37,6 +37,15 @@ export class Game {
     this.scene.add(this.rig);
 
     this.world = buildWorld(this.scene);
+    // mount the actual gun model on each wall-buy board
+    for (const b of Object.values(BUYS)) {
+      if (b.kind !== 'wall') continue;
+      const g = makeGun(b.weapon);
+      g.scale.setScalar(1.4);
+      g.position.set(b.wall.x + Math.sin(b.wall.ry) * 0.08, 1.76, b.wall.z + Math.cos(b.wall.ry) * 0.08);
+      g.rotation.y = b.wall.ry + Math.PI / 2;
+      this.scene.add(g);
+    }
     this.fx = new Fx(this.scene);
     this.listener = new THREE.AudioListener();
     this.camera.add(this.listener);
@@ -90,7 +99,7 @@ export class Game {
   // ---------- setup ----------
   attachDesktop() {
     this.camera.add(this.gunHolder);
-    this.gunHolder.position.set(0.2, -0.22, -0.38);
+    this.gunHolder.position.set(0.24, -0.25, -0.46);
     this.gunHolder.rotation.set(0, 0, 0);
     this.camera.add(this.spot);
     this.spot.position.set(0.15, -0.1, 0);
@@ -309,7 +318,7 @@ export class Game {
       this.camera.position.set(0, eye, 0);
       this.camera.rotation.set(this.pitch, 0, 0);
       this.kick = Math.max(0, this.kick - dt * 0.6);
-      this.gunHolder.position.z = -0.38 + this.kick;
+      this.gunHolder.position.z = -0.46 + this.kick;
       this.gunHolder.rotation.x = this.kick * 3;
       this.gunHolder.visible = this.me.state === 'ok';
     }

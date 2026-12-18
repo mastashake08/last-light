@@ -32,7 +32,9 @@ Zombie models by [Quaternius](https://quaternius.com), via [Poly Pizza](https://
 - [Animated Zombie](https://poly.pizza/m/jkrEvQZb8J): [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) (walkers)
 - [Zombie](https://poly.pizza/m/22K0aSZkHV): [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) (Brutes)
 
-Everything else (map, guns, effects, sound) is generated in code.
+Guns and the survivor character are also by Quaternius via Poly Pizza, all CC0 1.0: [Pistol](https://poly.pizza/m/Jyn9qex4ba), [Shotgun](https://poly.pizza/m/DcNE0HVdW8), [Assault Rifle](https://poly.pizza/m/Bgvuu4CUMV), [Revolver](https://poly.pizza/m/9C26wSpMS0), [Bullpup](https://poly.pizza/m/iKAlIbHUFD), [SWAT](https://poly.pizza/m/Btfn3G5Xv4). Unused animation clips were stripped from some files to make them smaller.
+
+Everything else (map, effects, sound) is generated in code.
 
 ## Development
 ```bash
