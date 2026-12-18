@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f17" />
+    <meta name="description" content="Co-op WebXR zombie survival. Keep the lights on. Play in a VR headset or on desktop." />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <title>Last Light</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <section id="menu">
+      <div class="card">
+        <h1>LAST <span>LIGHT</span></h1>
+        <p class="tag">Co-op zombie survival. Keep the lights on.</p>
+
+        <label for="name">Your name</label>
+        <input id="name" maxlength="16" autocomplete="off" placeholder="Survivor" />
+
+        <div class="row">
+          <button id="btn-host" class="primary">Host co-op game</button>
+          <button id="btn-solo">Play solo</button>
+        </div>
+
+        <div class="join">
+          <input id="code" maxlength="4" autocomplete="off" placeholder="CODE" />
+          <button id="btn-join">Join game</button>
+        </div>
+
+        <p id="status" role="status"></p>
+
+        <details>
+          <summary>How to play</summary>
+          <p>Survive endless waves. The four street lights burn zombies and slow them down, but they run out of fuel. Spend scrap to refuel them, buy guns off the walls, roll the Salvage Crate, and upgrade at the Workbench. Every 5th wave, Brutes come for the lights.</p>
+          <table>
+            <tr><th></th><th>Desktop</th><th>Quest / VR</th><th>Gamepad</th></tr>
+            <tr><td>Move</td><td>WASD · Shift sprint</td><td>Left stick · click to sprint</td><td>Left stick · LB</td></tr>
+            <tr><td>Look / turn</td><td>Mouse</td><td>Head · right stick snap-turn</td><td>Right stick</td></tr>
+            <tr><td>Shoot</td><td>Left click</td><td>Right trigger</td><td>RT</td></tr>
+            <tr><td>Reload</td><td>R</td><td>A</td><td>X</td></tr>
+            <tr><td>Swap weapon</td><td>Q / wheel</td><td>B</td><td>Y</td></tr>
+            <tr><td>Buy / revive (hold)</td><td>E</td><td>X or left trigger</td><td>A</td></tr>
+            <tr><td>Start / restart (host)</td><td>Enter</td><td>A</td><td>Start</td></tr>
+          </table>
+        </details>
+      </div>
+    </section>
+
+    <section id="hud" class="hidden">
+      <div id="h-top">
+        <div id="h-wave"></div>
+        <div id="h-left"></div>
+      </div>
+      <div id="h-room"></div>
+      <div id="h-team"></div>
+      <div id="h-cross"></div>
+      <div id="h-hit"></div>
+      <div id="h-msg"></div>
+      <div id="h-lobby"></div>
+      <div id="h-prompt"></div>
+      <div id="h-downed"></div>
+      <div id="h-bl">
+        <div id="h-hpbar"><div id="h-hpfill"></div></div>
+        <div id="h-scrap"></div>
+      </div>
+      <div id="h-ammo">
+        <div id="h-wname"></div>
+        <div id="h-wammo"></div>
+      </div>
+      <div id="h-vignette"></div>
+      <div id="h-click" class="overlay">
+        <div>
+          <h2>Click to play</h2>
+          <p>WASD move · Mouse aim · Click shoot · R reload · E buy · Q swap · Esc to release mouse</p>
+          <p class="small">Controller plugged in? Just press a button.</p>
+        </div>
+      </div>
+      <div id="h-over" class="overlay hidden">
+        <div>
+          <h2>GAME OVER</h2>
+          <p id="h-over-body"></p>
+        </div>
+      </div>
+      <div id="h-fatal" class="overlay hidden">
+        <div>
+          <h2 id="h-fatal-text"></h2>
+          <button onclick="location.reload()">Back to menu</button>
+        </div>
+      </div>
+      <button id="vr-btn" class="hidden">Enter VR</button>
+    </section>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
