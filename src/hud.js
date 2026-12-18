@@ -43,7 +43,7 @@ export class Hud {
       wave: $('h-wave'), left: $('h-left'), room: $('h-room'), team: $('h-team'),
       msg: $('h-msg'), prompt: $('h-prompt'), hp: $('h-hpfill'), scrap: $('h-scrap'),
       wname: $('h-wname'), wammo: $('h-wammo'), vignette: $('h-vignette'), downed: $('h-downed'),
-      hit: $('h-hit'), over: $('h-over'), overBody: $('h-over-body'), lobby: $('h-lobby'),
+      hit: $('h-hit'), over: $('h-over'), overBody: $('h-over-body'), lobby: $('h-lobby'), sub: $('h-sub'),
     };
     this.msgT = 0;
     this.msgText = '';
@@ -103,7 +103,7 @@ export class Hud {
     else if (s.phase === 'break') waveLine = `WAVE ${s.wave + 1} IN ${s.timer}`;
     else if (s.phase === 'over') waveLine = 'GAME OVER';
     else waveLine = `WAVE ${s.wave}`;
-    const leftLine = s.phase === 'wave' ? `${s.left} zombies left` : '';
+    let leftLine = s.phase === 'wave' ? `${s.left} zombies left` : '';
     const ammoLine = s.reloading ? 'RELOADING' : `${s.mag} / ${s.reserve}`;
     let status = '';
     if (s.state === 'down') status = `YOU'RE DOWN — a teammate can revive you (${s.bleed}s)`;
@@ -112,6 +112,29 @@ export class Hud {
     let lobbyLine = '';
     if (s.phase === 'lobby') lobbyLine = s.isHost ? `Press ${xr ? 'A' : 'ENTER'} to start wave 1${s.code ? ` · Room ${s.code}` : ''}` : 'Waiting for the host to start...';
     if (s.phase === 'over') lobbyLine = s.isHost ? `Press ${xr ? 'A' : 'ENTER'} to play again` : 'Waiting for the host to restart...';
+
+    if (s.story) {
+      const st = s.story;
+      const K = xr ? 'A' : 'ENTER';
+      if (s.phase === 'lobby') {
+        waveLine = `EPISODE ${st.number}`;
+        leftLine = st.title;
+        lobbyLine = s.isHost ? `Press ${K} to begin${s.code ? ` · Room ${s.code}` : ''}` : 'Waiting for the host to begin...';
+      } else if (s.phase === 'failed') {
+        waveLine = 'MISSION FAILED';
+        leftLine = '';
+        lobbyLine = s.isHost ? `Press ${K} to retry from the last checkpoint` : 'Waiting for the host to retry...';
+      } else if (s.phase === 'complete') {
+        waveLine = 'EPISODE COMPLETE';
+        leftLine = st.next || '';
+        lobbyLine = s.isHost ? `Press ${K} to return to the lobby` : '';
+      } else {
+        waveLine = st.objective ? `▸ ${st.objective}${st.progress ? '  ' + st.progress : ''}` : `EPISODE ${st.number}`;
+        leftLine = `Episode ${st.number}: ${st.title}${st.dist != null ? ` · ${st.dist}m` : ''}`;
+      }
+      if (s.state === 'dead') status = "You're out — you'll be back at the next objective";
+    }
+    const subLine = s.sub ? `${s.sub.who}: ${s.sub.text}` : '';
 
     if (!xr) {
       this.set('wave', E.wave, waveLine);
@@ -124,6 +147,9 @@ export class Hud {
       this.set('wammo', E.wammo, ammoLine);
       this.set('downed', E.downed, status);
       this.set('lobby', E.lobby, lobbyLine);
+      this.set('sub', E.sub, subLine);
+      if (s.sub) E.sub.style.color = s.sub.color || '#fff';
+      E.wave.classList.toggle('story', !!s.story);
       const hpPct = Math.max(0, Math.min(100, s.hp)) + '%';
       if (this.last.hp !== hpPct) {
         this.last.hp = hpPct;
@@ -160,7 +186,29 @@ export class Hud {
       big = big || (s.state === 'down' ? "YOU'RE DOWN" : "YOU'RE OUT");
       small = status;
     } else if (lobbyLine && !small) small = lobbyLine;
-    this.head.draw(big + '|' + small, (g, w, h) => {
+    this.head.draw(big + '|' + small + '|' + subLine, (g, w, h) => {
+      if (subLine) {
+        g.font = '28px system-ui, sans-serif';
+        const lines = [];
+        let line = '';
+        for (const word of subLine.split(' ')) {
+          const test = line ? line + ' ' + word : word;
+          if (g.measureText(test).width > w - 100 && line) {
+            lines.push(line);
+            line = word;
+          } else line = test;
+        }
+        lines.push(line);
+        const shown = lines.slice(0, 3);
+        const top = 505 - shown.length * 34;
+        g.fillStyle = 'rgba(5,7,12,0.7)';
+        roundRect(g, 30, top - 8, w - 60, shown.length * 34 + 14, 18);
+        g.fill();
+        g.fillStyle = s.sub.color || '#fff';
+        g.textAlign = 'center';
+        g.textBaseline = 'top';
+        shown.forEach((l, i) => g.fillText(l, w / 2, top + i * 34));
+      }
       if (big) {
         g.fillStyle = 'rgba(5,7,12,0.55)';
         roundRect(g, 60, 70, w - 120, 130, 30);

@@ -34,11 +34,12 @@ export class Net {
     this.conns = new Map();
   }
 
-  /** Host a room. online=false runs solo with no PeerJS at all (works offline). */
-  async host(name, online = true) {
+  /** Host a room. online=false runs solo with no PeerJS at all (works offline).
+   *  episode: story-mode episode JSON (only the host needs it), or null for survival. */
+  async host(name, online = true, episode = null) {
     this.isHost = true;
     this.myId = 'host';
-    this.server = new GameServer((to, msg, except) => this._route(to, msg, except));
+    this.server = new GameServer((to, msg, except) => this._route(to, msg, except), episode);
     if (online) {
       for (let attempt = 0; attempt < 4 && !this.peer; attempt++) {
         const code = makeCode();

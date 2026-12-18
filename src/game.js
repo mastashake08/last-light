@@ -8,6 +8,7 @@ import { ModelZombieView } from './zombieModels.js';
 import { Fx } from './fx.js';
 import { Sfx } from './audio.js';
 import { Hud } from './hud.js';
+import { StoryView, Dialogue } from './storyView.js';
 
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
@@ -47,6 +48,13 @@ export class Game {
       this.scene.add(g);
     }
     this.fx = new Fx(this.scene);
+    this.storyView = new StoryView(this.scene);
+    this.dialogue = new Dialogue();
+    this.story = null; // live objective state from the host's snapshot
+    this.storyInit = null; // episode info (title, props) when playing story mode
+    this.storyEnd = null;
+    this.storyHoldT = 0;
+    this.sub = null;
     this.listener = new THREE.AudioListener();
     this.camera.add(this.listener);
     this.sfx = new Sfx(this.listener);
@@ -222,11 +230,13 @@ export class Game {
     this.updateInteract(dt, c);
     if (c.startP && this.net.isHost) {
       if (this.phase === 'lobby') this.net.send({ t: 'start' });
-      else if (this.phase === 'over') this.net.send({ t: 'restart' });
+      else if (['over', 'failed', 'complete'].includes(this.phase)) this.net.send({ t: 'restart' });
     }
     this.updateZombies(dt);
     for (const a of this.avatars.values()) a.update(dt);
     this.world.update(dt, t, this.fuels);
+    this.storyView.update(this.story, t);
+    this.sub = this.dialogue.update(dt);
     this.fx.update(dt);
     this.sendPose(dt);
     this.hud.update(dt, this.hudState(), this.inXR);
@@ -521,6 +531,24 @@ export class Game {
     }
     this.reviveT = 0;
 
+    // story interaction spot takes priority over buy stations
+    const sp = this.story && this.story.s;
+    if (sp && Math.hypot(sp[0] - head.x, sp[1] - head.z) < sp[2]) {
+      if (c.interact && this.storyHoldT >= 0) {
+        this.storyHoldT += dt;
+        this.prompt = `${sp[3]}... ${Math.min(100, Math.round((this.storyHoldT / sp[4]) * 100))}%`;
+        if (this.storyHoldT >= sp[4]) {
+          this.net.send({ t: 'story-interact' });
+          this.storyHoldT = -1; // must release before holding again
+        }
+      } else {
+        if (!c.interact) this.storyHoldT = 0;
+        this.prompt = `Hold [${K}]: ${sp[3]}`;
+      }
+      return;
+    }
+    if (!c.interact) this.storyHoldT = 0;
+
     let best = null, bd = Infinity;
     for (const [key, b] of Object.entries(BUYS)) {
       const d = Math.hypot(b.x - head.x, b.z - head.z);
@@ -612,6 +640,8 @@ export class Game {
       case 'welcome':
         this.myId = m.id;
         this.place(m.x, m.z);
+        this.storyInit = m.story || null;
+        this.storyView.setInit(this.storyInit);
         break;
       case 'snap':
         this.onSnap(m);
@@ -626,6 +656,12 @@ export class Game {
       case 'reset':
         this.resetInventory();
         this.over = null;
+        this.storyEnd = null;
+        this.dialogue.clear();
+        if (m.story) {
+          this.storyInit = m.story;
+          this.storyView.setInit(m.story);
+        }
         for (const zv of this.zviews.values()) zv.die();
         break;
       case 'shot': {
@@ -700,6 +736,27 @@ export class Game {
         this.over = { wave: m.wave, stats: m.stats };
         this.sfx.play('down');
         break;
+      case 'objective':
+        this.sfx.play('buy', { vol: 0.35, rate: 0.75 });
+        this.hud.flash(m.text, 2.5);
+        break;
+      case 'say':
+        this.dialogue.say(m);
+        break;
+      case 'pickup':
+        this.sfx.play('buy', { vol: 0.6 });
+        this.hud.flash(`Picked up ${m.label}`, 1.5);
+        break;
+      case 'failed':
+        this.sfx.play('down');
+        this.dialogue.clear();
+        this.hud.flash('MISSION FAILED', 3);
+        break;
+      case 'complete':
+        this.sfx.play('cleared');
+        this.storyEnd = m;
+        this.hud.flash('EPISODE COMPLETE', 4);
+        break;
       case 'full':
         this.fatal('That room is full (4 players max).');
         break;
@@ -724,6 +781,7 @@ export class Game {
     this.timer = s.tm;
     this.left = s.left;
     this.fuels = s.l;
+    this.story = s.st || null;
     const seen = new Set();
     for (const a of s.p) {
       const [id, name, x, y, z, yaw, pitch, hp, state, scrap, kills, w, , hand, bleed] = a;
@@ -803,6 +861,22 @@ export class Game {
     this.net.send(msg);
   }
 
+  storyHud() {
+    const init = this.storyInit;
+    if (!init) return null;
+    const st = this.story;
+    let dist = null;
+    if (st && st.m) {
+      const h = this.headPos();
+      dist = Math.round(Math.hypot(st.m[0] - h.x, st.m[1] - h.z));
+    }
+    return {
+      number: init.number, title: init.title,
+      objective: st ? st.o : '', progress: st ? st.p : '', dist,
+      next: this.storyEnd ? this.storyEnd.next : null,
+    };
+  }
+
   hudState() {
     const w = this.inv[this.cur];
     return {
@@ -812,6 +886,8 @@ export class Game {
       reloading: this.reloadT > 0, prompt: this.prompt || '',
       team: [...this.avatars.values()].map((a) => ({ name: a.name, hp: a.hp, state: a.state, bleed: a.bleed })),
       code: this.net.code || '', isHost: this.net.isHost,
+      story: this.storyHud(),
+      sub: this.sub,
       over: this.phase === 'over' ? this.over : null,
     };
   }

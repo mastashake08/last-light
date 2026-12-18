@@ -1,0 +1,21 @@
+{
+  "product": { "name": "Last Light: Story Mode", "price": "$9.99", "blurb": "One purchase unlocks every episode, including future ones. Only the host needs to own it; friends join free." },
+  "episodes": [
+    {
+      "id": "ep1",
+      "number": 1,
+      "title": "Lights Out",
+      "summary": "The grid fails. A voice on the radio says your block holds the last working generators in the city.",
+      "free": true,
+      "released": true
+    },
+    {
+      "id": "ep2",
+      "number": 2,
+      "title": "Dead Air",
+      "summary": "Marla's relay tower has gone silent. Someone has to go find out why.",
+      "free": false,
+      "released": false
+    }
+  ]
+}

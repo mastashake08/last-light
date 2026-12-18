@@ -20,6 +20,22 @@
         <label for="name">Your name</label>
         <input id="name" maxlength="16" autocomplete="off" placeholder="Survivor" />
 
+        <div class="modes" role="tablist">
+          <button id="mode-survival" class="tab active" role="tab">Survival</button>
+          <button id="mode-story" class="tab" role="tab">Story</button>
+        </div>
+        <div id="story-panel" class="hidden">
+          <div id="episodes"><p class="muted">Loading episodes...</p></div>
+          <div id="store">
+            <p id="store-blurb" class="muted"></p>
+            <div class="row">
+              <button id="btn-unlock" class="primary">Unlock all episodes</button>
+              <button id="btn-signin">Sign in</button>
+            </div>
+            <p id="acct" class="muted"></p>
+          </div>
+        </div>
+
         <div class="row">
           <button id="btn-host" class="primary">Host co-op game</button>
           <button id="btn-solo">Play solo</button>
@@ -62,6 +78,7 @@
       <div id="h-msg"></div>
       <div id="h-lobby"></div>
       <div id="h-prompt"></div>
+      <div id="h-sub"></div>
       <div id="h-downed"></div>
       <div id="h-bl">
         <div id="h-hpbar"><div id="h-hpfill"></div></div>

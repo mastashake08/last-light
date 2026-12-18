@@ -1,0 +1,104 @@
+{
+  "id": "ep1",
+  "number": 1,
+  "title": "Lights Out",
+  "map": "blackout-block",
+  "level": 1,
+  "fuelDrain": 0.45,
+  "start": { "scrap": 1000, "lights": [0, 0, 0, 0] },
+  "next": "Episode 2: Dead Air — coming soon",
+  "cast": {
+    "Marla": { "color": "#9ff3ff", "pitch": 1.15, "rate": 1.0 },
+    "Radio": { "color": "#ffd27a", "pitch": 0.8, "rate": 0.95 }
+  },
+  "props": [
+    { "type": "radio", "x": 10, "z": 2, "y": 1.3 }
+  ],
+  "steps": [
+    {
+      "objective": "Listen to the radio",
+      "complete": { "type": "wait", "seconds": 15 },
+      "timeline": [
+        { "at": 0.5, "do": "say", "who": "Marla", "text": "Is anyone out there? This is Marla at the relay station. The whole grid just went down." },
+        { "at": 6, "do": "say", "who": "Marla", "text": "Those things can't stand the light. Your block has four street lamps on backup generators." },
+        { "at": 11, "do": "say", "who": "Marla", "text": "They're bone dry. Find fuel and get them running, fast." }
+      ]
+    },
+    {
+      "objective": "Find fuel cans",
+      "checkpoint": true,
+      "onStart": [
+        { "do": "horde", "rate": 0.35, "max": 8, "types": { "walker": 1 } }
+      ],
+      "timeline": [
+        { "at": 25, "do": "say", "who": "Marla", "text": "People stashed fuel in the alleys at the edge of the block. Check the far corners." }
+      ],
+      "complete": { "type": "collect", "label": "fuel can", "items": [[0, -25], [-26, 8], [26, 20]] }
+    },
+    {
+      "objective": "Restart the generator",
+      "onStart": [
+        { "do": "say", "who": "Marla", "text": "That's enough fuel. Get to the generator on the south-west lamp." },
+        { "do": "horde", "rate": 0.45, "max": 10, "types": { "walker": 1 } }
+      ],
+      "complete": { "type": "interact", "x": -7, "z": -5.7, "r": 1.8, "label": "Restart the generator", "hold": 3 },
+      "onComplete": [
+        { "do": "light", "light": 0, "fuel": 100 },
+        { "do": "light", "light": 1, "fuel": 100 },
+        { "do": "light", "light": 2, "fuel": 100 },
+        { "do": "light", "light": 3, "fuel": 100 },
+        { "do": "say", "who": "Marla", "text": "That's it! I can see your block from up here. You're the last light in the city." }
+      ]
+    },
+    {
+      "objective": "Survive the horde",
+      "checkpoint": true,
+      "level": 2,
+      "onStart": [
+        { "do": "scrap", "amount": 500 },
+        { "do": "horde", "rate": 0.9, "max": 16, "types": { "walker": 3, "runner": 1 } }
+      ],
+      "timeline": [
+        { "at": 4, "do": "say", "who": "Marla", "text": "Uh oh. The light is drawing them in. Hold your ground and keep those generators fed." },
+        { "at": 35, "do": "say", "who": "Marla", "text": "Halfway there. I'm patching your block into the emergency channel." }
+      ],
+      "complete": { "type": "survive", "seconds": 60 }
+    },
+    {
+      "objective": "Send a distress call from the radio",
+      "onStart": [
+        { "do": "say", "who": "Marla", "text": "There's a radio on the crate east of the lamps. Send a call out on every frequency." },
+        { "do": "horde", "rate": 0.5, "max": 10, "types": { "walker": 3, "runner": 1 } }
+      ],
+      "complete": { "type": "interact", "x": 8.7, "z": 2, "r": 1.8, "label": "Send the distress call", "hold": 4 },
+      "onComplete": [
+        { "do": "say", "who": "Radio", "text": "...this is Guard Unit Seven... we hear you, Blackout Block... hold until dawn..." }
+      ]
+    },
+    {
+      "objective": "Stop the Brute",
+      "checkpoint": true,
+      "level": 3,
+      "onStart": [
+        { "do": "scrap", "amount": 750 },
+        { "do": "spawn", "count": 1, "types": { "brute": 1 }, "hp": 0.5, "at": [[27, 0]] },
+        { "do": "spawn", "count": 8, "types": { "walker": 2, "runner": 1 }, "interval": 1.5 }
+      ],
+      "timeline": [
+        { "at": 1, "do": "say", "who": "Marla", "text": "Something big is coming from the east. It's going for your lights. Don't let it reach them!" }
+      ],
+      "complete": { "type": "clear" }
+    },
+    {
+      "objective": "Wait for Marla",
+      "onStart": [
+        { "do": "say", "who": "Marla", "text": "You did it. The Guard is sending a chopper at first light." }
+      ],
+      "timeline": [
+        { "at": 5, "do": "say", "who": "Marla", "text": "I'll keep watching from the tower. Marla out." },
+        { "at": 10, "do": "say", "who": "Marla", "text": "...wait. Why is my signal... something's on the stairs..." }
+      ],
+      "complete": { "type": "wait", "seconds": 16 }
+    }
+  ]
+}

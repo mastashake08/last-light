@@ -5,6 +5,7 @@ import {
   zombieHp, waveCount, runnerChance,
 } from './config.js';
 import { Grid, collideCircle } from './nav.js';
+import { Director, farSpawn } from './story.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -12,9 +13,11 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export class GameServer {
   /** send(to, msg, except): to = player id or null for broadcast. */
-  constructor(send) {
+  /** episode: story-mode episode JSON, or null for endless survival. */
+  constructor(send, episode = null) {
     this.send = send;
     this.players = new Map();
+    this.director = episode ? new Director(this, episode) : null;
     this.grid = new Grid();
     this.lightFields = LIGHTS.map((l) => this.grid.compute([[l.x, l.z]], new Float32Array(this.grid.n * this.grid.n)));
     this.time = 0;
@@ -32,8 +35,13 @@ export class GameServer {
     this.toSpawn = 0;
     this.brutes = 0;
     this.spawnT = 0;
-    this.lights = LIGHTS.map((l) => ({ x: l.x, z: l.z, fuel: 100 }));
-    this.send(null, { t: 'reset' });
+    const startFuel = this.director?.ep.start?.lights;
+    this.lights = LIGHTS.map((l, i) => ({ x: l.x, z: l.z, fuel: startFuel ? startFuel[i] ?? 100 : 100 }));
+    if (this.director) {
+      this.director.reset();
+      if (!lobby) this.phase = 'lobby';
+    }
+    this.send(null, { t: 'reset', story: this.director ? this.director.init() : null });
     let k = 0;
     for (const p of this.players.values()) {
       this.resetPlayer(p, k++);
@@ -46,7 +54,7 @@ export class GameServer {
     const s = PLAYER_SPAWNS[k % PLAYER_SPAWNS.length];
     Object.assign(p, {
       x: s[0], z: s[1], y: 1.6, hp: CFG.playerHp, state: 'ok', bleed: 0,
-      scrap: CFG.startScrap, kills: 0, downs: 0, lastHurt: -99,
+      scrap: this.director?.ep.start?.scrap ?? CFG.startScrap, kills: 0, downs: 0, lastHurt: -99,
     });
   }
 
@@ -59,7 +67,7 @@ export class GameServer {
     const p = { id, name: String(name || 'Player').slice(0, 16), vr: !!vr, yaw: 0, pitch: 0, hand: 0, w: 'pistol' };
     this.resetPlayer(p, this.players.size);
     this.players.set(id, p);
-    this.send(id, { t: 'welcome', id, x: p.x, z: p.z, phase: this.phase });
+    this.send(id, { t: 'welcome', id, x: p.x, z: p.z, phase: this.phase, story: this.director ? this.director.init() : null });
     this.send(null, { t: 'msg', text: `${p.name} joined` }, id);
     return true;
   }
@@ -110,13 +118,27 @@ export class GameServer {
       }
       case 'start':
         if (id === 'host' && this.phase === 'lobby') {
-          this.phase = 'pre';
-          this.timer = 4;
-          this.send(null, { t: 'msg', text: 'Get ready...' });
+          if (this.director) {
+            this.phase = 'story';
+            this.director.begin();
+          } else {
+            this.phase = 'pre';
+            this.timer = 4;
+            this.send(null, { t: 'msg', text: 'Get ready...' });
+          }
         }
         break;
       case 'restart':
-        if (id === 'host' && this.phase === 'over') this.reset(false);
+        if (id !== 'host') break;
+        if (this.phase === 'over') this.reset(false);
+        else if (this.phase === 'failed') {
+          this.phase = 'story';
+          this.send(null, { t: 'msg', text: 'Back to the last checkpoint' });
+          this.director.restore();
+        } else if (this.phase === 'complete') this.reset(true);
+        break;
+      case 'story-interact':
+        if (this.phase === 'story') this.director.onInteract(p);
         break;
     }
   }
@@ -134,6 +156,7 @@ export class GameServer {
     const i = this.zombies.indexOf(z);
     if (i < 0) return;
     this.zombies.splice(i, 1);
+    if (this.director) this.director.onKill(z);
     if (p) {
       p.kills++;
       p.scrap += head ? CFG.scrapHead : CFG.scrapKill;
@@ -203,24 +226,30 @@ export class GameServer {
     this.send(null, { t: 'cleared', n: this.wave });
   }
 
+  /** Survival: pick a type for the current wave and spawn it. */
   spawnZombie() {
-    const ok = [...this.players.values()].filter((p) => p.state === 'ok');
-    const far = SPAWNS.filter((s) => ok.every((p) => Math.hypot(p.x - s[0], p.z - s[1]) > 11));
-    const s = pick(far.length ? far : SPAWNS);
     let type = 0;
     if (this.brutes > 0 && (Math.random() < 0.15 || this.toSpawn <= this.brutes)) {
       type = 2;
       this.brutes--;
     } else if (Math.random() < runnerChance(this.wave)) type = 1;
-    const base = zombieHp(this.wave);
-    const hp = type === 2 ? base * 6 + 600 : type === 1 ? base * 0.8 : base;
-    const speed = type === 2 ? 1.7 : type === 1 ? rand(3.0, 3.5) : 0.9 + Math.min(0.6, this.wave * 0.06) + rand(0, 0.25);
+    this.addZombie(type, this.wave);
+    this.toSpawn--;
+  }
+
+  /** Spawn one zombie. level drives hp/speed like a survival wave number. x,z = fixed spot or null. */
+  addZombie(type, level, hpMul = 1, sx = null, sz = null) {
+    const s = sx === null ? farSpawn([...this.players.values()]) : [sx, sz];
+    const base = zombieHp(level);
+    const hp = (type === 2 ? base * 6 + 600 : type === 1 ? base * 0.8 : base) * hpMul;
+    const speed = type === 2 ? 1.7 : type === 1 ? rand(3.0, 3.5) : 0.9 + Math.min(0.6, level * 0.06) + rand(0, 0.25);
     const [x, z] = collideCircle(s[0] + rand(-1, 1), s[1] + rand(-1, 1), 0.3);
-    this.zombies.push({
+    const zb = {
       id: this.nextZ++, type, x, z, ry: 0, hp, max: hp, speed,
       rise: 1.4, atk: 0.5, lunge: 0, burn: false, dx: 0, dz: 0,
-    });
-    this.toSpawn--;
+    };
+    this.zombies.push(zb);
+    return zb;
   }
 
   damage(p, dmg, z) {
@@ -240,9 +269,14 @@ export class GameServer {
   }
 
   checkOver() {
-    if (this.phase === 'over' || this.phase === 'lobby') return;
+    if (!['pre', 'wave', 'break', 'story'].includes(this.phase)) return;
     const ps = [...this.players.values()];
     if (ps.length && !ps.some((p) => p.state === 'ok')) {
+      if (this.director) {
+        this.phase = 'failed';
+        this.send(null, { t: 'failed' });
+        return;
+      }
       this.phase = 'over';
       this.send(null, {
         t: 'over', wave: this.wave,
@@ -271,6 +305,14 @@ export class GameServer {
         this.spawnT = Math.max(0.35, 1.8 - this.wave * 0.1);
       }
       if (this.toSpawn === 0 && this.zombies.length === 0) this.endWave();
+    } else if (this.phase === 'story') {
+      const drain = this.director.ep.fuelDrain ?? CFG.fuelDrain;
+      this.lights.forEach((l, i) => {
+        if (l.fuel <= 0 || drain <= 0) return;
+        l.fuel = Math.max(0, l.fuel - drain * dt);
+        if (l.fuel === 0) this.send(null, { t: 'lightout', light: i });
+      });
+      this.director.update(dt);
     }
 
     for (const p of ps) {
@@ -422,6 +464,7 @@ export class GameServer {
         p.state === 'down' ? Math.ceil(p.bleed) : 0,
       ]),
       l: this.lights.map((l) => Math.round(l.fuel)),
+      st: this.director && this.phase !== 'lobby' ? this.director.snap() : 0,
     };
   }
 }
