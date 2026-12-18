@@ -80,3 +80,6 @@ th { color: var(--gold); font-weight: 600; }
   font-size: 22px; padding: 16px 34px; background: var(--gold); color: #1a1405; border: none; border-radius: 14px; box-shadow: 0 0 30px rgba(255,210,122,0.5); }
 body.in-xr #hud > *:not(#vr-btn) { display: none; }
 body.in-xr #vr-btn { display: none; }
+
+.credits { margin: 14px 0 0; font-size: 12px; color: #889; }
+.credits a { color: #aab; }

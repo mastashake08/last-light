@@ -30,9 +30,14 @@ async function start(mode) {
   busy(true);
   status(mode === 'join' ? `Joining ${code}...` : mode === 'host' ? 'Opening a room...' : 'Loading...');
   const net = new Net();
+  // download the zombie models while the connection is being set up
+  const assetsP = import('./zombieModels.js').then((m) => m.loadZombieAssets());
+  let assets;
   try {
     if (mode === 'join') await net.join(code, name);
     else await net.host(name, mode === 'host');
+    status('Loading zombies...');
+    assets = await assetsP;
   } catch (e) {
     console.error(e);
     busy(false);
@@ -40,7 +45,7 @@ async function start(mode) {
   }
   // load the renderer only once a connection exists, so the menu stays light
   const { Game } = await import('./game.js');
-  const game = new Game(net, { container: $('app') });
+  const game = new Game(net, { container: $('app'), assets });
   window.__game = game;
   $('menu').classList.add('hidden');
   $('hud').classList.remove('hidden');

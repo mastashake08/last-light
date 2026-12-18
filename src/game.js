@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { WEAPONS, BUYS, CFG, LIGHTS } from './config.js';
 import { collideCircle } from './nav.js';
 import { buildWorld } from './world.js';
-import { ZombieView, AvatarView, makeGun, makeFlashlight, HEAD_Y } from './models.js';
+import { ZombieView, AvatarView, makeGun, makeFlashlight } from './models.js';
+import { ModelZombieView } from './zombieModels.js';
 import { Fx } from './fx.js';
 import { Sfx } from './audio.js';
 import { Hud } from './hud.js';
@@ -15,8 +16,9 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class Game {
-  constructor(net, { container }) {
+  constructor(net, { container, assets }) {
     this.net = net;
+    this.assets = assets; // animated zombie models, or null for the box fallback
     this.myId = net.myId;
 
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
@@ -418,7 +420,7 @@ export class Game {
     const t = this._targets;
     t.length = 0;
     for (const s of this.world.solids) t.push(s);
-    for (const zv of this.zviews.values()) if (zv.dying < 0) t.push(zv.mesh);
+    for (const zv of this.zviews.values()) if (zv.dying < 0) t.push(zv.hitTarget);
     return t;
   }
 
@@ -454,7 +456,7 @@ export class Game {
       if (hit && hit.object.userData.zid != null) {
         const zid = hit.object.userData.zid;
         const zv = this.zviews.get(zid);
-        const head = (hit.point.y - zv.mesh.position.y) / zv.scale > HEAD_Y;
+        const head = (hit.point.y - zv.mesh.position.y) / zv.scale > zv.headY;
         const h = hits.get(zid) || { dmg: 0, head: false };
         h.dmg += dmg * (head ? 2 : 1);
         h.head = h.head || head;
@@ -743,7 +745,9 @@ export class Game {
       alive.add(id);
       let zv = this.zviews.get(id);
       if (!zv) {
-        zv = new ZombieView(this.scene, id, type, !!(flags & 1));
+        zv = this.assets
+          ? new ModelZombieView(this.scene, id, type, !!(flags & 1), this.assets)
+          : new ZombieView(this.scene, id, type, !!(flags & 1));
         this.zviews.set(id, zv);
       }
       if (zv.dying < 0) zv.setTarget(x, z, ry, flags);

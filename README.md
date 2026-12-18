@@ -26,6 +26,14 @@ Multiplayer is peer-to-peer over WebRTC using [PeerJS](https://peerjs.com). The 
 | Buy / revive (hold) | E | X or left trigger | A |
 | Start / restart (host) | Enter | A | Start |
 
+## Credits
+Zombie models by [Quaternius](https://quaternius.com), via [Poly Pizza](https://poly.pizza):
+- [Zombie](https://poly.pizza/m/VlXjG0N8Eg): CC0 1.0 (walkers and runners)
+- [Animated Zombie](https://poly.pizza/m/jkrEvQZb8J): [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) (walkers)
+- [Zombie](https://poly.pizza/m/22K0aSZkHV): [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) (Brutes)
+
+Everything else (map, guns, effects, sound) is generated in code.
+
 ## Development
 ```bash
 npm install

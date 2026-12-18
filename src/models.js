@@ -60,6 +60,8 @@ export class ZombieView {
     this.mesh.scale.setScalar(this.scale);
     if (type === 2) this.mat.color.setHex(0xb08a8a);
     this.mesh.userData.zid = id;
+    this.hitTarget = this.mesh;
+    this.headY = HEAD_Y;
     scene.add(this.mesh);
     this.x = this.tx = 0;
     this.z = this.tz = 0;
